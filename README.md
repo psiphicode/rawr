@@ -53,18 +53,13 @@ RAWR uses C# and .NET 10, with a WPF desktop host, a Blazor UI, and SQLite stora
 
 Building requires Windows and the .NET 10 SDK. Running the desktop UI also requires the Microsoft Edge WebView2 Runtime.
 
-A source checkout alone does not include all required runtime resources. Before building, supply the external files at the paths referenced by `src/Rawr.Desktop/Rawr.Desktop.csproj`: the static mod files, overlay, and Mod Engine 3 binaries under `Resources`. In particular, the build copies the static mod's `regulation.bin`, so these resources are needed for building as well as preparing and launching runs.
+Keep the bundled files under `Resources` in place. The build embeds the three JSON files in `Resources/Data` and uses the two regulation definitions in `Resources/ParamDefs` with the SoulsFormats source in `vendor/SoulsFormats`. The desktop project copies the static mod, overlay, MenuInputDelayFix, and the three Mod Engine 3 runtime files from `Resources/me3-v0.13.0/bin`.
 
-RAWR includes the SoulsFormats source it needs in `vendor/SoulsFormats` and the two regulation definitions in `Resources/ParamDefs`. A standard clone includes both.
+All Ranni artwork lives in `assets/`. The UI links the outlined PNG for the sidebar. The desktop project uses the Ignite PNG for the window and the ICO for the executable. The original `ranni.png` stays out of the release.
 
 ```powershell
 git clone https://github.com/psiphicode/rawr.git
 cd rawr
-```
-
-After supplying the resources described above:
-
-```powershell
 dotnet restore Rawr.sln
 dotnet build Rawr.sln
 dotnet test Rawr.sln
