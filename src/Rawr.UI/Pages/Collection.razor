@@ -1,0 +1,97 @@
+@page "/collection"
+@using Rawr.Core.Runs
+@inject RunViewModelService Runs
+<PageTitle>Collection · RAWR</PageTitle>
+<header class="page-heading"><p class="eyebrow">COLLECTION</p><h1>Every challenge, accounted for.</h1><p>Weapons, damaging ashes of war, sorceries and incantations in one collection.</p></header>
+<div class="collection-total"><strong>@Runs.CollectionProgress completed</strong><span>Track completed, abandoned and available items.</span></div>
+@if (_error is not null) { <p role="alert" class="operation-error">@_error</p> }
+<div class="collection-filters">
+    <input aria-label="Search collection" placeholder="Search by item name..." @bind="_search" @bind:event="oninput" />
+    <select aria-label="Item type" @bind="_kind"><option value="">All types</option>@foreach (var kind in Enum.GetValues<ChallengeItemKind>()) { <option value="@kind">@Label(kind)</option> }</select>
+    <select aria-label="Item status" @bind="_status"><option value="">All statuses</option><option>Available</option><option>Active</option><option>Completed</option><option>Abandoned</option></select>
+    @if (_kind == "Weapon") { <select aria-label="Weapon class" @bind="_class"><option value="">All weapon classes</option>@foreach (var name in Runs.AvailableClasses) { <option>@name</option> }</select> }
+    <button class="secondary" @onclick="Clear">Clear filters</button>
+</div>
+@{ var items = Filtered().ToArray(); }
+<p class="result-count" role="status">@items.Length matches</p>
+<div class="list-scroll" tabindex="0" role="region" aria-label="Collection items">
+    <table><thead><tr><th>Item</th><th>Type / class</th><th>Details</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+        @foreach (var item in items)
+        {
+            var status = Status(item);
+            <tr @key="item.Key.Value">
+                <td>@if (Runs.Catalog.GetDetails(item.Key) is not null) { <button class="text-button item-details-link" aria-label="@($"Details for {item.DisplayName}")" @onclick="() => _detailsItem = item">@item.DisplayName</button> } else { @item.DisplayName }</td>
+                <td>@Label(item.Kind)@if (item.Kind == ChallengeItemKind.Weapon) { <span class="muted block">@item.ClassName</span> }</td>
+                <td>@Summary(item)</td>
+                <td><span class="status-badge">@status</span></td>
+                <td>
+                    @if (status is "Available" or "Abandoned")
+                    {
+                        <button class="text-button" aria-label="@($"Mark complete: {item.DisplayName}")" @onclick="() => ChangeCompletion(item.Key, true)">Mark complete</button>
+                    }
+                    @if (status == "Completed" && _prior.Contains(item.Key))
+                    {
+                        <button class="text-button" aria-label="@($"Undo completion: {item.DisplayName}")" @onclick="() => ChangeCompletion(item.Key, false)">Undo completion</button>
+                    }
+                    @if (status == "Abandoned")
+                    {
+                        <button class="text-button" @onclick="() => RequestRestore(item)">Restore</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody></table>
+    @if (items.Length == 0) { <div class="empty-state"><h2>Try another search or filter</h2><p>Change the item type or clear your filters to browse.</p></div> }
+</div>
+@if (_detailsItem is not null && Runs.Catalog.GetDetails(_detailsItem.Key) is { } details)
+{
+    <CollectionItemDetails Item="_detailsItem" Details="details" OnClose="() => _detailsItem = null" />
+}
+@if (_restore is not null)
+{
+    <div class="modal-backdrop"><section class="panel modal" role="dialog" aria-modal="true" aria-label="Restore item"><h2>Restore @_restoreName?</h2><p>This item will return to the eligible random pool. Its abandoned run stays in Run history.</p><div class="actions"><button @onclick="Restore">Restore item</button><button class="secondary" @onclick="() => _restore = null">Cancel</button></div></section></div>
+}
+@code {
+    private string _search = "", _kind = "", _status = "", _class = "";
+    private string? _error, _restoreName;
+    private SkippedItemViewModel? _restore;
+    private ChallengeItem? _detailsItem;
+    private HashSet<ItemKey> _prior = [];
+    protected override void OnInitialized() => Refresh();
+    private void Refresh()
+    {
+        _error = Runs.TryRefresh().Error;
+        if (_error is null) LoadPriorCompletions();
+    }
+    private void LoadPriorCompletions()
+    {
+        try { _prior = Runs.PriorCompletions.ToHashSet(); }
+        catch (RunStorageException) { _error ??= "Manually recorded completions could not be loaded."; }
+    }
+    private void ChangeCompletion(ItemKey key, bool completed)
+    {
+        _error = Runs.UpdatePriorCompletion(key, completed).Error;
+        LoadPriorCompletions();
+    }
+    private IEnumerable<ChallengeItem> Filtered() => Runs.Catalog.Items
+        .Where(x => x.DisplayName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(x => _kind.Length == 0 || x.Kind.ToString() == _kind)
+        .Where(x => _kind != "Weapon" || _class.Length == 0 || x.ClassName == _class)
+        .Where(x => _status.Length == 0 || Status(x) == _status)
+        .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase);
+    private string Status(ChallengeItem item) => Runs.ViewModel.ActiveRun?.ItemKey == item.Key.Value ? "Active"
+        : Runs.CompletedItemKeys.Contains(item.Key.Value) ? "Completed"
+        : Runs.ViewModel.SkippedItems.Any(x => x.ItemKey == item.Key.Value) ? "Abandoned" : "Available";
+    private static string Label(ChallengeItemKind kind) => kind == ChallengeItemKind.AshOfWar ? "Ash of war" : kind.ToString();
+    private string Summary(ChallengeItem item)
+    {
+        var details = Runs.Catalog.GetDetails(item.Key);
+        if (details is null) return "";
+        if (details.CompatibleWeaponTypes.Count == 1) return details.CompatibleWeaponTypes[0];
+        if (details.CompatibleWeaponTypes.Count > 1) return $"{details.CompatibleWeaponTypes.Count} compatible weapon types";
+        return string.Join(" · ", details.Requirements.OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Value}"));
+    }
+    private void Clear() { _search = _kind = _status = _class = ""; }
+    private void RequestRestore(ChallengeItem item) { _restoreName = item.DisplayName; _restore = Runs.ViewModel.SkippedItems.Single(x => x.ItemKey == item.Key.Value); }
+    private void Restore() { if (_restore is null) return; _error = Runs.RestoreSkippedItem(_restore).Error; _restore = null; if (_error is null) Refresh(); }
+}

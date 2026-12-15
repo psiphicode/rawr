@@ -1,0 +1,80 @@
+@page "/"
+@using Rawr.Core.Runs
+@inject RunViewModelService RunService
+<PageTitle>Run · RAWR</PageTitle>
+<header class="page-heading run-heading"><p class="eyebrow">@(RunService.ViewModel.ActiveRun is null ? "NEW RUN" : "CURRENT RUN")</p><h1>@Heading</h1>@if (RunService.ViewModel.ActiveRun is null) { <p>@Subheading</p> }</header>
+@if (_error is not null) { <p class="operation-error" role="alert">@_error</p> }
+@if (RunService.LaunchMessage is { } message) { <p role="status">@message</p> }
+@if (RunService.ViewModel.ActiveRun is null)
+{
+    @if (RunService.Preview is { } preview)
+    {
+        <section class="panel draw-result run-summary"><div class="run-item-heading"><span class="item-monogram" aria-hidden="true">@preview.Item.DisplayName[..1]</span><div><p class="eyebrow">@preview.Item.Kind</p><h2>@RunService.CurrentRunNumber @preview.Item.DisplayName</h2><p>@preview.Item.ClassName</p></div></div>
+            <p>Confirm to lock this selection into your current run. Rolling again returns it to the pool.</p>
+            @if (preview.Item.Kind == ChallengeItemKind.AshOfWar)
+            {
+                <div class="starting-weapon-picker">
+                    <label for="starting-weapon-search">Starting weapon (optional)</label>
+                    <input id="starting-weapon-search" aria-label="Search starting weapons" placeholder="Search compatible weapons..." @bind="_weaponSearch" @bind:event="oninput" />
+                    <select aria-label="Starting weapon" value="@(preview.StartingWeapon?.WeaponId.ToString() ?? "")" @onchange="ChooseWeapon">
+                        <option value="">No starting weapon</option>
+                        @foreach (var weapon in RunService.StartingWeapons.Where(x => x.WeaponId == preview.StartingWeapon?.WeaponId || x.DisplayName.Contains(_weaponSearch.Trim(), StringComparison.OrdinalIgnoreCase)))
+                        {
+                            <option value="@weapon.WeaponId">@weapon.DisplayName · @weapon.ClassName</option>
+                        }
+                    </select>
+                    @if (preview.StartingWeapon is { } chosen)
+                    {
+                        <p>@chosen.DisplayName will start with @preview.Item.DisplayName already applied. Only the ash counts toward completion.</p>
+                    }
+                </div>
+            }
+            @if (!RunService.CanPrepare) { <p class="muted">Development preview: preparation is not connected yet. Confirming saves this run and prevents further rolls until that integration is available.</p> }
+            <div class="actions"><button @onclick="ConfirmSelection">Confirm selection</button><button class="secondary" @onclick="Randomize">Roll again</button><button class="secondary" @onclick="RunService.RejectPreview">Back to options</button></div>
+        </section>
+    }
+    else { <RandomizePanel Form="_form" AvailableClasses="RunService.AvailableClasses" OnRandomize="Randomize" /> }
+}
+<ActiveRunCard ActiveRun="RunService.ViewModel.ActiveRun" RunNumber="@RunService.CurrentRunNumber" OnCompleteRequested="RequestComplete" OnAbandonRequested="RequestAbandon" OnVictoryChanged="ChangeVictory" CanPrepare="RunService.CanPrepare" IsPreparing="RunService.IsPreparing" OnPrepareRequested="Prepare" IsLaunching="RunService.IsLaunching" OnLaunchRequested="Launch" />
+
+@if (_confirmationId is not null)
+{
+    <div class="modal-backdrop"><section class="panel modal" role="dialog" aria-modal="true" aria-label="Confirm run outcome">
+        <h2>@(_complete ? "Complete this run?" : "Abandon this run?")</h2>
+        <p>@(_complete ? "This item will be marked completed." : "This item stays excluded until you restore it in Collection.")</p>
+        <div class="actions"><button @onclick="SaveOutcome">Confirm</button><button class="secondary" @onclick="Cancel">Cancel</button></div>
+    </section></div>
+}
+@code {
+    private string Heading => RunService.IsPreparing ? "Preparing your run." : RunService.ViewModel.ActiveRun?.BuildState == "Ready" ? "Your run is ready." : RunService.ViewModel.ActiveRun is not null ? "Your challenge is saved." : RunService.Preview is not null ? "Meet your next challenge." : "Let fate choose your next challenge.";
+    private string Subheading => RunService.Preview is not null ? "Keep this draw, or return it to the pool and roll again." : "Choose a pool. Every eligible item has an equal chance.";
+    private RandomizeFormModel _form => RunService.Form;
+    private string? _error;
+    private string _weaponSearch = "";
+    private Guid? _confirmationId;
+    private bool _complete;
+    protected override void OnInitialized() => _error = RunService.TryRefresh().Error;
+    private void Randomize() { _weaponSearch = ""; _error = RunService.Randomize(_form).Error; }
+    private void ChooseWeapon(ChangeEventArgs args)
+    {
+        string value = args.Value?.ToString() ?? "";
+        _error = RunService.SelectStartingWeapon(value.Length == 0 ? null : int.Parse(value, System.Globalization.CultureInfo.InvariantCulture)).Error;
+    }
+    private void ConfirmSelection() => _error = RunService.ConfirmPreview().Error;
+    private async Task Launch() => _error = (await RunService.LaunchAsync()).Error;
+    private async Task Prepare() => _error = (await RunService.PrepareAsync()).Error;
+    private void ChangeVictory(VictoryCondition condition)
+    {
+        if (RunService.ViewModel.ActiveRun is { } run)
+            _error = RunService.UpdateVictoryCondition(run.RunId, run.Version, condition).Error;
+    }
+    private void RequestComplete() { _complete = true; _confirmationId = RunService.ViewModel.ActiveRun?.RunId; }
+    private void RequestAbandon() { _complete = false; _confirmationId = RunService.ViewModel.ActiveRun?.RunId; }
+    private void Cancel() => _confirmationId = null;
+    private void SaveOutcome()
+    {
+        if (_confirmationId is not { } id) return;
+        _error = (_complete ? RunService.Complete(id) : RunService.Abandon(id)).Error;
+        Cancel();
+    }
+}

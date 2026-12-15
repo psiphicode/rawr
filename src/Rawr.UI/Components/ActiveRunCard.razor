@@ -1,0 +1,45 @@
+@using Rawr.Core.Runs
+@if (ActiveRun is not null)
+{
+    <div class="current-run" aria-label="Active run">
+        <section class="panel run-summary">
+            <div class="run-item-heading"><span class="item-monogram" aria-hidden="true">@ActiveRun.DisplayName[..1]</span><div><p class="eyebrow">@ActiveRun.Kind</p><h2>@($"{RunNumber} {ActiveRun.DisplayName}".TrimStart())</h2><p>Your challenge for this run.</p></div></div>
+            @if (ActiveRun.StartingWeaponName is { } weapon) { <p>Starting weapon: @weapon · Ash already applied</p> }
+            <div class="run-facts"><div><span class="eyebrow">ITEM CLASS</span><p>@ActiveRun.ClassName</p></div><div><span class="eyebrow">VICTORY CONDITION</span><p>@(ActiveRun.VictoryCondition is { } victory ? VictoryConditionLabels.Label(victory) : "Choose below")</p></div><div><span class="eyebrow">DRAW STATUS</span><p>Saved</p></div></div>
+        </section>
+        @if (ActiveRun.BuildState is "Pending" or "Failed")
+        {
+            <div class="victory-editor"><label for="victory-condition">Victory condition</label>
+            <select id="victory-condition" aria-label="Victory condition" disabled="@IsPreparing" @bind:get="ActiveRun.VictoryCondition?.ToString() ?? string.Empty" @bind:set="ChangeVictory">
+                <option value="" disabled>Choose a victory condition</option>
+                @foreach (var condition in Enum.GetValues<VictoryCondition>()) { <option value="@condition">@VictoryConditionLabels.Label(condition)</option> }
+            </select><p class="muted">You can change this until the mod files are prepared.</p></div>
+        }
+        @if (ActiveRun.BuildState == "Ready")
+        {
+            <section class="ready-actions" aria-label="Run actions">
+                <button disabled="@IsLaunching" @onclick="OnLaunchRequested">@(IsLaunching ? "Launching..." : "Launch Elden Ring")</button>
+                <div class="outcome-actions"><button disabled="@IsLaunching" @onclick="OnCompleteRequested">Complete run</button><button class="secondary" disabled="@IsLaunching" @onclick="OnAbandonRequested">Abandon run</button></div>
+            </section>
+        }
+        else
+        {
+            <section class="panel run-status"><strong>@(IsPreparing ? "Preparing mod files and overlay" : ActiveRun.BuildState == "Failed" ? "Preparation needs attention" : "Selection confirmed")</strong><p>@(IsPreparing ? "Keep RAWR open while your selected challenge is prepared." : "Your draw is saved. Prepare this selection and victory condition for the game.")</p></section>
+            <footer class="run-action-bar"><div><strong>@ActiveRun.DisplayName</strong><p>@(IsPreparing ? "Preparing your run..." : "Ready to prepare.")</p></div><button disabled="@(!CanPrepare || IsPreparing || ActiveRun.VictoryCondition is null)" @onclick="OnPrepareRequested">@(IsPreparing ? "Preparing files..." : "Prepare mod files")</button></footer>
+        }
+    </div>
+}
+@code {
+    [Parameter] public ActiveRunViewModel? ActiveRun { get; set; }
+    [Parameter] public string? RunNumber { get; set; }
+    [Parameter] public EventCallback OnCompleteRequested { get; set; }
+    [Parameter] public EventCallback OnAbandonRequested { get; set; }
+    [Parameter] public EventCallback<VictoryCondition> OnVictoryChanged { get; set; }
+    [Parameter] public bool CanPrepare { get; set; }
+    [Parameter] public bool IsPreparing { get; set; }
+    [Parameter] public bool IsLaunching { get; set; }
+    [Parameter] public EventCallback OnLaunchRequested { get; set; }
+    [Parameter] public EventCallback OnPrepareRequested { get; set; }
+    private Task ChangeVictory(string value) => Enum.TryParse<VictoryCondition>(value, out var condition) && Enum.IsDefined(condition)
+        ? OnVictoryChanged.InvokeAsync(condition) : Task.CompletedTask;
+}

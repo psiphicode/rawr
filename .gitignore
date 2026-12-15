@@ -1,0 +1,33 @@
+# Local development and build output
+.vs/
+*.user
+bin/
+obj/
+/artifacts/
+/docs/
+/.superpowers/
+/patches/
+*.bak
+*.prev
+
+# Keep the release script and embedded data, excluding local authoring files.
+/tools/*
+!/tools/Publish-Release.ps1
+/Resources/Data/*
+!/Resources/Data/Challenge_Catalog.json
+!/Resources/Data/Starting_Weapons.json
+!/Resources/Data/Required_Static_Files.json
+
+# Mod Engine's bin directory contains inputs to the desktop build.
+!/Resources/me3-v0.13.0/bin/
+/Resources/me3-v0.13.0/bin/*
+!/Resources/me3-v0.13.0/bin/me3.exe
+!/Resources/me3-v0.13.0/bin/me3-launcher.exe
+!/Resources/me3-v0.13.0/bin/me3_mod_host.dll
+
+# Game logs and local Smithbox state
+/Resources/dist/MenuInputDelayFix.log
+/Resources/static-mod-files-tarnished-edition-1.17.2/.smithbox/
+/Resources/static-mod-files-tarnished-edition-1.17.2/recovery/
+/Resources/static-mod-files-tarnished-edition-1.17.2/project.json
+/Resources/static-mod-files-tarnished-edition-1.17.2/*.csv

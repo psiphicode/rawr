@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Microsoft.Extensions.Validation" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; build; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Rawr.UI\Rawr.UI.csproj" />
+    <ProjectReference Include="..\..\src\Rawr.Infrastructure\Rawr.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Rawr.Core.Tests\TestDoubles\InMemoryRunRepository.cs" Link="TestDoubles\InMemoryRunRepository.cs" />
+    <Compile Include="..\Rawr.Core.Tests\TestDoubles\FixedSeedSource.cs" Link="TestDoubles\FixedSeedSource.cs" />
+    <Compile Include="..\Rawr.Core.Tests\TestDoubles\FixedUtcClock.cs" Link="TestDoubles\FixedUtcClock.cs" />
+  </ItemGroup>
+</Project>

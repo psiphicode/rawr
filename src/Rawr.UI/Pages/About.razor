@@ -1,0 +1,18 @@
+@page "/about"
+@page "/settings"
+@inject RunViewModelService Runs
+<PageTitle>About · RAWR</PageTitle>
+<header class="page-heading"><p class="eyebrow">ABOUT</p><h1>Ranni's All Weapons Randomizer</h1><p>Random challenges for Elden Ring.</p></header>
+<section class="panel"><h2>RAWR</h2><p>Version @Version</p><p>Choose a challenge, prepare your run, and track your completions.</p><a href="https://github.com/psiphicode/rawr" target="_blank" rel="noopener noreferrer">Project and source code</a></section>
+<section class="panel"><h2>The collection</h2><p>@Runs.Catalog.Items.Count challenge items</p><ul class="about-catalog">
+@foreach (var group in Runs.Catalog.Items.GroupBy(x => x.Kind)) { <li>@group.Count() @KindLabel(group.Key)</li> }
+</ul></section>
+<section class="panel"><h2>Included with RAWR</h2><p>Mod Engine 3 v0.13.0, mod resources, and the in-game overlay.</p><p>Runs launch offline with a dedicated RAWR save. Completion is recorded manually in the app.</p></section>
+<section class="panel"><h2>Your files</h2><p>Prepared mod files use one <code>current-run</code> folder beside RAWR. Preparing another run replaces that folder.</p><p>Run history, completion records, and save backups are stored in <code>%LOCALAPPDATA%\RAWR</code>.</p></section>
+@code {
+    private static string Version => typeof(About).Assembly.GetName().Version?.ToString(3) ?? "Development";
+    private static string KindLabel(ChallengeItemKind kind) => kind switch {
+        ChallengeItemKind.Weapon => "weapons", ChallengeItemKind.AshOfWar => "ashes of war",
+        ChallengeItemKind.Sorcery => "sorceries", ChallengeItemKind.Incantation => "incantations", _ => kind.ToString()
+    };
+}

@@ -1,0 +1,14 @@
+profileVersion = "v1"
+
+[[supports]]
+game = "eldenring"
+
+[[packages]]
+id = "static-mod-tarnished-edition-1.17.2"
+path = "static-mod-files-tarnished-edition-1.17.2"
+
+[[natives]]
+path = "overlay/er_overlay.dll"
+
+[[natives]]
+path = "dist/MenuInputDelayFix.dll"

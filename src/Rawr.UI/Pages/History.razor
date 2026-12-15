@@ -1,0 +1,51 @@
+@page "/history"
+@using Rawr.Core.Runs
+@inject RunViewModelService Runs
+<PageTitle>Run history · RAWR</PageTitle>
+<header class="page-heading"><p class="eyebrow">RUN HISTORY</p><h1>The journeys you have taken.</h1><p>Review confirmed runs. Rejected rolls are not recorded here.</p></header>
+<div class="collection-total"><strong>@Runs.CollectionProgress completed</strong></div>
+@if (_error is not null) { <p role="alert" class="operation-error">@_error</p> }
+<div class="list-scroll" tabindex="0" role="region" aria-label="Run history">
+    <table><thead><tr><th>Challenge</th><th>Recorded</th><th>Outcome</th></tr></thead><tbody>
+        @foreach (var entry in _entries)
+        {
+            <tr><td><strong>@entry.Name</strong>@if (entry.Victory is { } condition) { <span class="block">@VictoryConditionLabels.Label(condition)</span> }<span class="muted block">@entry.Class</span>@if (entry.Weapon is { } weapon) { <span class="muted block">Starting weapon: @weapon · Ash already applied</span> }</td><td>@entry.At.ToLocalTime().ToString("MMM d, yyyy · HH:mm")</td><td>@entry.Outcome</td></tr>
+        }
+        @foreach (var entry in _prior)
+        {
+            <tr @key="entry.Key"><td><strong>@entry.Name</strong><span class="muted block">@entry.Class</span></td><td>Manually recorded</td><td>Completed</td></tr>
+        }
+    </tbody></table>
+    @if (_entries.Count == 0 && _prior.Count == 0 && _error is null) { <div class="empty-state"><h2>Your story starts here.</h2><p>Confirm your first selection to start a run.</p><a href="/">Go to Run</a></div> }
+</div>
+<p class="muted">Restoring an item changes eligibility, never past run outcomes.</p>
+@code {
+    private string? _error;
+    private readonly List<(string Key, string Name, string Class)> _prior = [];
+    private readonly List<(string Name, string Class, DateTimeOffset At, string Outcome, string? Weapon, VictoryCondition? Victory)> _entries = [];
+    protected override void OnInitialized()
+    {
+        _error = Runs.TryRefresh().Error;
+        try
+        {
+            foreach (var entry in Runs.History.OrderByDescending(x => x.OccurredAtUtc))
+            {
+                var run = Runs.GetRun(entry.RunId);
+                _entries.Add((run.Item.DisplayName, run.Item.ClassName, entry.OccurredAtUtc, entry.Lifecycle.ToString(), run.StartingWeapon?.DisplayName, run.VictoryCondition));
+            }
+            if (Runs.ViewModel.ActiveRun is { } active)
+            {
+                var run = Runs.GetRun(new RunId(active.RunId));
+                _entries.Insert(0, (run.Item.DisplayName, run.Item.ClassName, run.CreatedAtUtc, "Active", run.StartingWeapon?.DisplayName, run.VictoryCondition));
+            }
+            var catalog = Runs.Catalog.Items.ToDictionary(item => item.Key);
+            foreach (var key in Runs.PriorCompletions)
+            {
+                var item = catalog.GetValueOrDefault(key);
+                _prior.Add((key.Value, item?.DisplayName ?? key.Value, item?.ClassName ?? ""));
+            }
+            _prior.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
+        }
+        catch (RunStorageException) { _error = "Run history could not be loaded. Reopen this page to try again."; }
+    }
+}

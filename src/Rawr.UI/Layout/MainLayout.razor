@@ -1,0 +1,28 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject RunViewModelService Runs
+
+<div class="app-shell">
+    <aside class="app-sidebar">
+        <a class="brand" href="/" aria-label="RAWR home">
+            <span class="wordmark">RAWR</span>
+            <img src="_content/Rawr.UI/images/ranni_white_outline.png" alt="Ranni yelling RAWR" />
+        </a>
+        <p class="brand-subtitle">Ranni's All Weapons Randomizer</p>
+        <nav class="primary-navigation" aria-label="Primary navigation">
+            <NavLink class="nav-link" ActiveClass="is-active" Match="NavLinkMatch.All" href="/">Run</NavLink>
+            <NavLink class="nav-link" ActiveClass="is-active" href="collection">Collection</NavLink>
+            <NavLink class="nav-link" ActiveClass="is-active" href="history">Run history</NavLink>
+            <NavLink class="nav-link" ActiveClass="is-active" href="overlay">Overlay settings</NavLink>
+        </nav>
+        <div class="sidebar-collection"><p class="eyebrow">THE COLLECTION</p><strong>@Runs.CollectionProgress</strong><p>Completed</p></div>
+        <NavLink class="nav-link" ActiveClass="is-active" href="about">About</NavLink>
+    </aside>
+    <main class="app-content">@Body</main>
+</div>
+
+@code {
+    protected override void OnInitialized() => Runs.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Runs.Changed -= Refresh;
+}

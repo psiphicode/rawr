@@ -1,0 +1,143 @@
+@page "/overlay"
+@page "/overlay/{Scope}"
+@using Rawr.Core.Runs
+@inject IOverlaySettingsService Overlay
+
+<PageTitle>Overlay settings · RAWR</PageTitle>
+<header class="page-heading"><p class="eyebrow">@(EditingDefaults ? "NEW-RUN DEFAULTS" : "CURRENT RUN")</p><h1>Overlay settings</h1><p>@(EditingDefaults ? "Choose the overlay settings used when preparing new runs." : "Customize the in-game overlay for this run.")</p></header>
+<nav class="actions" aria-label="Overlay settings target"><NavLink class="nav-link" ActiveClass="is-active" Match="NavLinkMatch.All" href="overlay">Current run</NavLink><NavLink class="nav-link" ActiveClass="is-active" href="overlay/defaults">New-run defaults</NavLink></nav>
+@if (_error is not null) { <div role="alert" class="panel">@_error</div> }
+@if (_message is not null) { <div role="status" class="panel">@_message</div> }
+@if (_settings is { } settings)
+{
+    @if (EditingDefaults)
+    {
+        <section class="panel overlay-victory"><strong>Defaults for new runs</strong><p>The weapon counter, selected item, and victory condition fill in when you prepare each run.</p></section>
+    }
+    else
+    {
+        <section class="panel overlay-victory"><strong>@settings.Selection</strong><p>Victory condition: @settings.VictoryLabel. Display changes do not change the run's victory condition.</p></section>
+    }
+    <div class="overlay-editor">
+        <section class="panel">
+            <h2>Display text</h2><p>Show or hide each line and move it into the order you want. You can edit labels and add custom text.</p>
+            <div class="overlay-lines">
+            @foreach (var line in settings.Lines)
+            {
+                var index = settings.Lines.IndexOf(line);
+                var label = LineLabel(line);
+                <div class="overlay-line" @key="line">
+                    <label class="overlay-toggle"><input type="checkbox" aria-label="Show @label" @bind="line.Enabled" @bind:after="Edited" />@label</label>
+                    <input class="overlay-line-text" aria-label="@label text" @bind="line.Text" @bind:event="oninput" @bind:after="Edited" />
+                    <div class="overlay-order">
+                        <button class="secondary" aria-label="Move @label up" disabled="@(index == 0)" @onclick="() => Move(line, -1)">Up</button>
+                        <button class="secondary" aria-label="Move @label down" disabled="@(index == settings.Lines.Count - 1)" @onclick="() => Move(line, 1)">Down</button>
+                    </div>
+                </div>
+            }
+            </div>
+            <button class="secondary" @onclick="AddLine" disabled="@(settings.Lines.Count >= 100)">Add text line</button>
+            <details class="overlay-help"><summary>Available display values</summary><p><code>{weapon_count}</code> shows collection progress such as 25/705. Use <code>{weapon_count} {selection}</code> to put the counter beside the item name.</p><p><code>{selection}</code>, <code>{victory}</code>, <code>{igt}</code>, <code>{kills}</code>, <code>{total}</code>, <code>{deaths}</code>, <code>{runes}</code>, <code>{shards}</code>. Game counters fill in while playing.</p></details>
+        </section>
+        <section class="panel overlay-preview-panel"><h2>Text preview</h2><pre class="overlay-preview">@settings.DisplayText.Replace("$n", "\n", StringComparison.Ordinal)</pre><p class="muted">Shows text and ordering. The game applies your font, colors, and live counters.</p></section>
+    </div>
+    @foreach (var group in settings.Fields.GroupBy(x => x.Section))
+    {
+        <section class="panel"><h2>@SectionLabel(group.Key)</h2><div class="overlay-fields">
+        @foreach (var field in group)
+        {
+            <label class="overlay-field"><span>@field.Label</span>
+            @if (field.Kind == "Boolean")
+            {
+                <input type="checkbox" aria-label="@field.Section @field.Label" checked="@(field.Value == "true")" @onchange="e => SetBoolean(field, e)" />
+            }
+            else if (field.Section == "timer" && field.Key == "mode")
+            {
+                <select aria-label="Timer mode" @bind="field.Value" @bind:after="Edited"><option>Regular</option><option>Timer</option><option>Prep</option><option>PrepTimer</option></select>
+            }
+            else
+            {
+                <input type="@(field.Kind == "Number" ? "number" : "text")" step="any" aria-label="@field.Section @field.Label" @bind="field.Value" @bind:after="Edited" />
+            }
+            @if (FieldHelp(field) is { } help) { <small class="muted">@help</small> }
+            </label>
+        }
+        </div></section>
+    }
+    <footer class="panel overlay-save"><div><strong>@(_dirty ? "Unsaved changes" : EditingDefaults ? "Defaults for new runs" : "Settings for this run")</strong><p>@(EditingDefaults ? "Saved defaults apply when preparing new runs. You can still customize each run separately." : "Save while the game is open to apply supported live changes. Other settings take effect the next time the game starts.")</p></div><button class="secondary" @onclick="Load">Reload settings</button><button data-action="save-overlay" @onclick="Save">@(EditingDefaults ? "Save defaults" : "Save overlay settings")</button></footer>
+}
+else
+{
+    <section class="panel"><a href="/">Go to Run</a><button class="secondary" @onclick="Load">Reload settings</button></section>
+}
+
+@code {
+    [Parameter] public string? Scope { get; set; }
+    private bool EditingDefaults => Scope == "defaults";
+    private OverlaySettings? _settings;
+    private string? _error;
+    private string? _message;
+    private bool _dirty;
+    protected override void OnParametersSet() => Load();
+    private void Load()
+    {
+        _error = null; _message = null;
+        try { _settings = EditingDefaults ? Overlay.LoadDefaults() : Overlay.Load(); _dirty = false; }
+        catch (Exception e) when (IsSettingsError(e)) { _settings = null; _error = e.Message; }
+    }
+    private void Save()
+    {
+        _error = null; _message = null;
+        try
+        {
+            if (EditingDefaults) Overlay.SaveDefaults(_settings!); else Overlay.Save(_settings!);
+            _settings = EditingDefaults ? Overlay.LoadDefaults() : Overlay.Load();
+            _dirty = false;
+            _message = EditingDefaults ? "Defaults saved for new runs." : "Overlay settings saved for this run.";
+        }
+        catch (Exception e) when (IsSettingsError(e)) { _error = e.Message; }
+    }
+    private static bool IsSettingsError(Exception e) => e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or RunConflictException or RunStorageException or System.Text.Json.JsonException;
+    private void Edited() { _dirty = true; _message = null; }
+    private void SetBoolean(OverlaySettingField field, ChangeEventArgs e) { field.Value = e.Value is true ? "true" : "false"; Edited(); }
+    private void Move(OverlayDisplayLine line, int offset)
+    {
+        var lines = _settings!.Lines;
+        int index = lines.IndexOf(line), target = index + offset;
+        if (target < 0 || target >= lines.Count) return;
+        lines.RemoveAt(index); lines.Insert(target, line); Edited();
+    }
+    private void AddLine() { _settings!.Lines.Add(new("Custom text")); Edited(); }
+    private static string LineLabel(OverlayDisplayLine line) => line.Text switch
+    {
+        var t when t.Contains("{selection}") => "Random selection",
+        var t when t.Contains("{weapon_count}") => "Total weapons counter",
+        var t when t.Contains("{victory}") => "Victory condition",
+        var t when t.Contains("{igt}") => "IGT",
+        var t when t.Contains("{kills}") => "Bosses",
+        var t when t.Contains("{deaths}") => "Deaths",
+        var t when t.Contains("{runes}") => "Great runes",
+        var t when t.Contains("{shards}") => "Shards", _ => "Custom text"
+    };
+    private static string SectionLabel(string section) => section switch
+    {
+        "common" => "Font and general", "input" => "Keyboard shortcuts", "style" => "Colors and positioning",
+        "boss" => "Boss checklist", "timer" => "Timer", "overlay" => "Compact overlay", _ => section
+    };
+    private string? FieldHelp(OverlaySettingField field) => field.Key switch
+    {
+        "font_scale" => "0.25 to 4. Hot reloads while the game is open.",
+        "font" => "Font path relative to the overlay folder. Leave empty for the embedded font. Restart the game after changing fonts.",
+        "font_size" => "Base font size in pixels (8 to 128). Restart the game to apply; use font scale for live resizing.",
+        "closed_width" => "Width in pixels (80 to 4096). Leave empty to fit the text automatically.",
+        "data_file" when EditingDefaults => "Leave empty to select the checklist for each run's victory condition, or enter a checklist filename. Victory targets always come from the run.",
+        "data_file" => "Boss checklist filename in the selected language's data folder. This does not change victory targets.",
+        "language" => "Overlay data language folder. Leave empty for engus.",
+        "charset" => "Leave empty for the default, or use a charset such as enUS, jaJP, or zhCN. Restart the game to apply.",
+        "panel_pos" => "Horizontal and vertical position, for example [-10, 10].",
+        "panel_dim" => "Width and height proportions, for example [0.30, 0.92].",
+        "prep_minutes" => "Preparation duration in minutes.", "timer_minutes" => "Countdown duration in minutes.",
+        _ when field.Kind == "Array" => "Red, green, blue, alpha, for example [243, 238, 231, 248]. Each channel is 0 to 255.",
+        _ => null
+    };
+}

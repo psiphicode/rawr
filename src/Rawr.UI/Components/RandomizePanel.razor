@@ -1,0 +1,46 @@
+@using Rawr.Core.Runs
+<section class="run-setup" aria-label="Choose your next challenge">
+    <fieldset class="choice-group"><legend>1 DRAW FROM</legend>
+        <div class="pool-choices">
+        @foreach (var choice in Choices)
+        {
+            <label class="choice-card @(choice.Mode == PoolMode.WeaponsAndOffensiveSpells ? "choice-wide" : "")">
+                <input type="radio" name="draw-pool" value="@choice.Mode" checked="@(Form.PoolMode == choice.Mode)" disabled="@Disabled" @onchange="() => Form.PoolMode = choice.Mode" />
+                <span><strong>@choice.Label</strong><small>@choice.Description</small></span>
+            </label>
+        }
+        </div>
+    </fieldset>
+    @if (Form.PoolMode == PoolMode.WeaponsOnly)
+    {
+        <label class="eyebrow" for="weapon-class">WEAPON CLASS</label>
+        <select id="weapon-class" aria-label="Weapon class" @bind="Form.SpecificClass" disabled="@Disabled">
+            <option value="">True random weapon</option>
+            @foreach (string name in AvailableClasses) { <option value="@name">@name</option> }
+        </select>
+    }
+    <fieldset class="choice-group"><legend>2 VICTORY CONDITION · CONFIGURES OVERLAY</legend>
+        <div class="victory-choices">
+        @foreach (var condition in new[] { VictoryCondition.AnyPercent, VictoryCondition.AllRemembrances, VictoryCondition.TwoGods, VictoryCondition.FourGods })
+        {
+            <label class="choice-card">
+                <input type="radio" name="setup-victory" value="@condition" checked="@(Form.VictoryCondition == condition)" disabled="@Disabled" @onchange="() => Form.VictoryCondition = condition" />
+                <span><strong>@VictoryConditionLabels.Label(condition)</strong><small>@VictoryConditionLabels.Description(condition)</small></span>
+            </label>
+        }
+        </div>
+    </fieldset>
+    <footer class="run-action-bar"><div><strong>@Choices.Single(x => x.Mode == Form.PoolMode).Label · @VictoryConditionLabels.Label(Form.VictoryCondition)</strong><p>Your result appears here after the draw.</p></div><button disabled="@Disabled" @onclick="OnRandomize">Randomize item</button></footer>
+</section>
+@code {
+    [Parameter, EditorRequired] public RandomizeFormModel Form { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<string> AvailableClasses { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnRandomize { get; set; }
+    private static readonly (PoolMode Mode, string Label, string Description)[] Choices = [
+        (PoolMode.WeaponsAndOffensiveSpells, "True random", "All eligible weapons, damaging ashes of war, sorceries and incantations."),
+        (PoolMode.WeaponsOnly, "Weapon", "All classes or one weapon class"),
+        (PoolMode.AshesOfWarOnly, "Ash of war", "Damaging skills only"),
+        (PoolMode.SorceriesOnly, "Sorcery", "Damaging sorceries only"),
+        (PoolMode.IncantationsOnly, "Incantation", "Damaging incantations only")];
+}

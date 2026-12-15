@@ -1,0 +1,42 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+<dialog @ref="_dialog" class="panel modal item-details" role="dialog" aria-modal="true" aria-label="@Item.DisplayName" @onkeydown="HandleKey">
+        <div class="details-heading"><h2>@Item.DisplayName</h2><button autofocus class="secondary" aria-label="Close item details" @onclick="Close">Close</button></div>
+        <p class="muted">@(Item.Kind == ChallengeItemKind.AshOfWar ? "Ash of war" : Item.Kind.ToString())@if (Item.Kind == ChallengeItemKind.Weapon) { <span> · @Item.ClassName</span> }</p>
+        @if (Details.Requirements.Count > 0)
+        {
+            <h3>Requirements</h3><ul class="detail-values">@foreach (var requirement in Details.Requirements.OrderBy(x => x.Key)) { <li>@requirement.Key @requirement.Value</li> }</ul>
+        }
+        @if (Details.Weight is { } weight) { <h3>Weight</h3><p>@weight.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</p> }
+        @if (Details.DamageTypes.Count > 0) { <h3>Physical damage</h3><p>@string.Join(" · ", Details.DamageTypes)</p> }
+        @if (Details.Casting.Count > 0) { <h3>Casting</h3><p>@string.Join(" · ", Details.Casting)</p> }
+        @if (Details.Ammunition.Count > 0) { <h3>Ammunition</h3><p>@string.Join(" · ", Details.Ammunition)</p> }
+        @if (Details.CompatibleWeaponTypes.Count > 0)
+        {
+            <h3>Compatible weapon types</h3><ul class="detail-values">@foreach (var type in Details.CompatibleWeaponTypes) { <li>@type</li> }</ul>
+        }
+</dialog>
+@code {
+    [Parameter, EditorRequired] public ChallengeItem Item { get; set; } = null!;
+    [Parameter, EditorRequired] public ChallengeItemDetails Details { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    private ElementReference _dialog;
+    private IJSObjectReference? _module;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Rawr.UI/js/itemDetails.js");
+        await _module.InvokeVoidAsync("open", _dialog);
+    }
+    private async Task Close()
+    {
+        if (_module is not null) await _module.InvokeVoidAsync("close", _dialog);
+        await OnClose.InvokeAsync();
+    }
+    private Task HandleKey(KeyboardEventArgs args) => args.Key == "Escape" ? Close() : Task.CompletedTask;
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null) await _module.DisposeAsync();
+    }
+}

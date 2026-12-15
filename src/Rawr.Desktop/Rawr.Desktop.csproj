@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <CompressionEnabled Condition="'$(Configuration)' == 'Release'">false</CompressionEnabled>
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(Configuration)' == 'Release'">false</CopyOutputSymbolsToPublishDirectory>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Rawr</AssemblyName>
+    <ApplicationIcon>..\..\assets\ranni_ignite_logo.ico</ApplicationIcon>
+    <RootNamespace>Rawr.Desktop</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Validation" />
+    <ProjectReference Include="..\Rawr.Core\Rawr.Core.csproj" />
+    <ProjectReference Include="..\Rawr.Infrastructure\Rawr.Infrastructure.csproj" />
+    <ProjectReference Include="..\Rawr.ModBuilder\Rawr.ModBuilder.csproj" />
+    <ProjectReference Include="..\Rawr.UI\Rawr.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\ranni_ignite_logo.png" Link="assets\ranni_ignite_logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\regulation.bin" Link="Resources\static-mod-files-tarnished-edition-1.17.2\regulation.bin" />
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\chr\**\*.dcx" Link="Resources\static-mod-files-tarnished-edition-1.17.2\chr\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\event\**\*.dcx" Link="Resources\static-mod-files-tarnished-edition-1.17.2\event\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\map\**\*.dcx" Link="Resources\static-mod-files-tarnished-edition-1.17.2\map\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\msg\**\*.dcx" Link="Resources\static-mod-files-tarnished-edition-1.17.2\msg\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\param\**\*.dcx" Link="Resources\static-mod-files-tarnished-edition-1.17.2\param\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\static-mod-files-tarnished-edition-1.17.2\script\**\*.dcx" Link="Resources\static-mod-files-tarnished-edition-1.17.2\script\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\dist\MenuInputDelayFix.dll" Link="Resources\dist\MenuInputDelayFix.dll" />
+    <Content Include="..\..\Resources\overlay\er_overlay.dll;..\..\Resources\overlay\overlay_config.toml" Link="Resources\overlay\%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\overlay\data\engus\any_percent_bosses.json;
+                      ..\..\Resources\overlay\data\engus\two_gods_bosses.json;
+                      ..\..\Resources\overlay\data\engus\four_gods_bosses.json;
+                      ..\..\Resources\overlay\data\engus\all_remembrance_bosses.json;
+                      ..\..\Resources\overlay\data\engus\all_bosses.json"
+             Link="Resources\overlay\data\engus\%(Filename)%(Extension)" />
+    <Content Include="..\..\Resources\me3-v0.13.0\bin\me3.exe;
+                      ..\..\Resources\me3-v0.13.0\bin\me3-launcher.exe;
+                      ..\..\Resources\me3-v0.13.0\bin\me3_mod_host.dll"
+             Link="Resources\me3-v0.13.0\bin\%(Filename)%(Extension)" />
+    <Content Update="..\..\Resources\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rawr.Desktop.Tests" />
+  </ItemGroup>
+
+  <Target Name="ArrangeReleaseResources" BeforeTargets="_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+          Condition="$([System.String]::Copy('%(RelativePath)').Replace('\', '/').StartsWith('Resources/'))">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+  <!-- The desktop WebView serves physical assets directly. -->
+  <Target Name="RemoveWebPublishSupportFiles" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">
+    <Delete Files="$(PublishDir)$(TargetName).staticwebassets.endpoints.json;$(PublishDir)Microsoft.Web.WebView2.Core.xml;$(PublishDir)Microsoft.Web.WebView2.WinForms.xml;$(PublishDir)Microsoft.Web.WebView2.Wpf.xml" />
+  </Target>
+  <Target Name="ArrangeRawrPublishedWebRoot" AfterTargets="Publish"
+          DependsOnTargets="RemoveWebPublishSupportFiles"
+          Condition="'$(PublishSingleFile)' == 'true' and Exists('$(PublishDir)wwwroot')">
+    <ItemGroup>
+      <RawrPublishedWebFile Include="$(PublishDir)wwwroot\**\*" />
+    </ItemGroup>
+    <Move SourceFiles="@(RawrPublishedWebFile)"
+          DestinationFiles="@(RawrPublishedWebFile->'$(PublishDir)Resources\wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <RemoveDir Directories="$(PublishDir)wwwroot" />
+  </Target>
+</Project>
